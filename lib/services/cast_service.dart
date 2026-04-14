@@ -4,24 +4,41 @@ import 'package:dlna_dart/xmlParser.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf/shelf.dart';
+import 'package:flutter_multicast_lock/flutter_multicast_lock.dart';
 import 'dart:async';
 
 class CastService {
   HttpServer? _server;
   final DLNAManager _dlnaManager = DLNAManager();
   final StreamController<List<DLNADevice>> _devicesController = StreamController<List<DLNADevice>>.broadcast();
+  final FlutterMulticastLock _multicastLock = FlutterMulticastLock();
 
   Stream<List<DLNADevice>> get devicesStream => _devicesController.stream;
 
   void startDiscovery() async {
-    final m = await _dlnaManager.start();
-    m.devices.stream.listen((deviceMap) {
-      _devicesController.add(deviceMap.values.toList());
-    });
+    try {
+      // 1. Acquire Multicast Lock to receive SSDP packets on Android
+      await _multicastLock.acquireMulticastLock();
+      print('Multicast lock acquired');
+
+      // 2. Start DLNA manager
+      final m = await _dlnaManager.start();
+      
+      m.devices.stream.listen((deviceMap) {
+        _devicesController.add(deviceMap.values.toList());
+      });
+
+      // Stop discovery after 60 seconds to save battery
+      Timer(const Duration(seconds: 60), () => stopDiscovery());
+    } catch (e) {
+      print('Discovery error: $e');
+    }
   }
 
-  void stopDiscovery() {
+  void stopDiscovery() async {
     _dlnaManager.stop();
+    await _multicastLock.releaseMulticastLock();
+    print('Multicast lock released');
   }
 
   Future<String?> startLocalServer(String filePath) async {

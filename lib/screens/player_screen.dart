@@ -8,8 +8,9 @@ import '../providers/cast_provider.dart';
 
 class PlayerScreen extends StatefulWidget {
   final VideoModel video;
+  final String resolvedPath;
 
-  const PlayerScreen({super.key, required this.video});
+  const PlayerScreen({super.key, required this.video, required this.resolvedPath});
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -26,7 +27,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Future<void> _initializePlayer() async {
-    _videoPlayerController = VideoPlayerController.file(File(widget.video.path));
+    _videoPlayerController = VideoPlayerController.file(File(widget.resolvedPath));
     await _videoPlayerController.initialize();
 
     _chewieController = ChewieController(
@@ -129,7 +130,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
 
     _videoPlayerController.pause();
-    cast.castVideo(widget.video.path, widget.video.title);
+    cast.castVideo(widget.resolvedPath, widget.video.title);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

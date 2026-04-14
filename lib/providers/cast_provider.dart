@@ -23,18 +23,18 @@ class CastProvider with ChangeNotifier {
   void startDiscovery() {
     _isSearching = true;
     _castService.startDiscovery();
-    notifyListeners();
+    Future.microtask(() => notifyListeners());
   }
 
   void stopDiscovery() {
     _isSearching = false;
     _castService.stopDiscovery();
-    notifyListeners();
+    Future.microtask(() => notifyListeners());
   }
 
   void selectDevice(DLNADevice device) {
     _selectedDevice = device;
-    notifyListeners();
+    Future.microtask(() => notifyListeners());
   }
 
   Future<void> castVideo(String filePath, String title) async {

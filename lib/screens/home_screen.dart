@@ -6,6 +6,7 @@ import 'package:dlna_dart/dlna.dart';
 import 'package:dlna_dart/xmlParser.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:photo_manager/photo_manager.dart';
 import '../providers/video_provider.dart';
 import '../providers/cast_provider.dart';
 import 'player_screen.dart';
@@ -19,23 +20,17 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       body: Stack(
         children: [
-          // Background Gradient
           Positioned.fill(
             child: Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF0F0F1E),
-                    Color(0xFF1A1A2E),
-                    Color(0xFF0F0F1E),
-                  ],
+                  colors: [Color(0xFF0F0F1E), Color(0xFF1A1A2E), Color(0xFF0F0F1E)],
                 ),
               ),
             ),
           ),
-          
           SafeArea(
             child: CustomScrollView(
               slivers: [
@@ -107,7 +102,7 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   const Icon(Icons.lock_outline, size: 64, color: Colors.white24),
                   const SizedBox(height: 16),
-                  const Text('Storage permission is required to see videos'),
+                  const Text('Storage permission is required'),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => provider.requestPermission(),
@@ -121,9 +116,7 @@ class HomeScreen extends StatelessWidget {
 
         if (provider.videos.isEmpty) {
           return const SliverFillRemaining(
-            child: Center(
-              child: Text('No videos found on device'),
-            ),
+            child: Center(child: Text('No videos found')),
           );
         }
 
@@ -137,10 +130,7 @@ class HomeScreen extends StatelessWidget {
               mainAxisSpacing: 16,
             ),
             delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final video = provider.videos[index];
-                return _buildVideoCard(context, video);
-              },
+              (context, index) => VideoCard(video: provider.videos[index]),
               childCount: provider.videos.length,
             ),
           ),
@@ -149,15 +139,46 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildVideoCard(BuildContext context, VideoModel video) {
+  Widget _buildShimmerCard() {
+    return Shimmer.fromColors(
+      baseColor: Colors.white.withOpacity(0.05),
+      highlightColor: Colors.white.withOpacity(0.1),
+      child: Container(
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+      ),
+    );
+  }
+
+  void _showCastDialog(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _CastSheet(),
+    );
+  }
+}
+
+class VideoCard extends StatelessWidget {
+  final VideoModel video;
+  const VideoCard({super.key, required this.video});
+
+  @override
+  Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => PlayerScreen(video: video),
-          ),
-        );
+      onTap: () async {
+        // Resolve path just before navigation
+        final file = await video.asset.file;
+        if (file != null) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => PlayerScreen(
+                video: video,
+                resolvedPath: file.path, // Pass resolved path
+              ),
+            ),
+          );
+        }
       },
       child: Container(
         decoration: BoxDecoration(
@@ -169,36 +190,34 @@ class HomeScreen extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Thumbnail
-            video.thumbnail != null
-                ? Image.memory(video.thumbnail!, fit: BoxFit.cover)
-                : Container(color: Colors.black26, child: const Icon(Icons.video_library)),
+            // Lazy load thumbnail
+            FutureBuilder<Uint8List?>(
+              future: video.asset.thumbnailDataWithSize(const ThumbnailSize(300, 300)),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.done && snapshot.hasData) {
+                  return Image.memory(snapshot.data!, fit: BoxFit.cover);
+                }
+                return Container(color: Colors.black26);
+              },
+            ),
             
-            // Overlay Gradient
             Positioned.fill(
               child: Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withOpacity(0.8),
-                    ],
+                    colors: [Colors.transparent, Colors.black.withOpacity(0.8)],
                   ),
                 ),
               ),
             ),
-
-            // Play Icon
             const Center(
               child: CircleAvatar(
                 backgroundColor: Colors.black38,
                 child: Icon(Icons.play_arrow, color: Colors.white),
               ),
             ),
-
-            // Info
             Positioned(
               bottom: 12,
               left: 12,
@@ -210,31 +229,12 @@ class HomeScreen extends StatelessWidget {
                     video.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   const SizedBox(height: 4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        _formatDuration(video.duration),
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.6),
-                          fontSize: 10,
-                        ),
-                      ),
-                      Text(
-                        _formatSize(video.size),
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.6),
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    _formatDuration(video.duration),
+                    style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 10),
                   ),
                 ],
               ),
@@ -245,42 +245,12 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildShimmerCard() {
-    return Shimmer.fromColors(
-      baseColor: Colors.white.withOpacity(0.05),
-      highlightColor: Colors.white.withOpacity(0.1),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-        ),
-      ),
-    );
-  }
-
   String _formatDuration(Duration duration) {
     String twoDigits(int n) => n.toString().padLeft(2, "0");
     String twoDigitsMinutes = twoDigits(duration.inMinutes.remainder(60));
     String twoDigitsSeconds = twoDigits(duration.inSeconds.remainder(60));
-    if (duration.inHours > 0) {
-      return "${twoDigits(duration.inHours)}:$twoDigitsMinutes:$twoDigitsSeconds";
-    }
+    if (duration.inHours > 0) return "${twoDigits(duration.inHours)}:$twoDigitsMinutes:$twoDigitsSeconds";
     return "$twoDigitsMinutes:$twoDigitsSeconds";
-  }
-
-  String _formatSize(int bytes) {
-    if (bytes <= 0) return "0 B";
-    const prefixes = ["B", "KB", "MB", "GB", "TB"];
-    var i = (math.log(bytes) / math.log(1024)).floor();
-    return ((bytes / math.pow(1024, i)).toStringAsFixed(1)) + " " + prefixes[i];
-  }
-
-  void _showCastDialog(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _CastSheet(),
-    );
   }
 }
 
@@ -309,38 +279,28 @@ class _CastSheetState extends State<_CastSheet> {
         ),
         padding: const EdgeInsets.all(24),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Connected TVs',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                ),
+                const Text('Connect TV', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                 Consumer<CastProvider>(
                   builder: (context, cast, _) => cast.isSearching
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : IconButton(
-                          onPressed: () => cast.startDiscovery(),
-                          icon: const Icon(Icons.refresh),
-                        ),
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : IconButton(onPressed: () => cast.startDiscovery(), icon: const Icon(Icons.refresh)),
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Make sure your TV is on the same Wi-Fi/Hotspot',
+              style: TextStyle(fontSize: 12, color: Colors.white54),
             ),
             const SizedBox(height: 20),
             Expanded(
               child: Consumer<CastProvider>(
                 builder: (context, cast, _) {
-                  if (cast.devices.isEmpty) {
-                    return const Center(
-                      child: Text('Searching for devices...'),
-                    );
-                  }
+                  if (cast.devices.isEmpty) return const Center(child: Text('Searching...'));
                   return ListView.builder(
                     itemCount: cast.devices.length,
                     itemBuilder: (context, index) {
@@ -352,9 +312,6 @@ class _CastSheetState extends State<_CastSheet> {
                         onTap: () {
                           cast.selectDevice(device);
                           Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Connected to ${device.info.friendlyName}')),
-                          );
                         },
                       );
                     },

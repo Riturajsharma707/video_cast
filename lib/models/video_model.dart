@@ -1,14 +1,13 @@
-import 'dart:io';
-import 'dart:typed_data';
+import 'package:photo_manager/photo_manager.dart';
 
 class VideoModel {
   final String id;
   final String path;
   final String title;
   final Duration duration;
-  final Uint8List? thumbnail;
   final DateTime dateAdded;
   final int size;
+  final AssetEntity asset; // Store asset for lazy loading
 
   VideoModel({
     required this.id,
@@ -17,8 +16,6 @@ class VideoModel {
     required this.duration,
     required this.dateAdded,
     required this.size,
-    this.thumbnail,
+    required this.asset,
   });
-
-  File get file => File(path);
 }
