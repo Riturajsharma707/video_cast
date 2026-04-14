@@ -1,0 +1,54 @@
+import 'package:flutter/material.dart';
+import 'package:dlna_dart/dlna.dart';
+import 'package:dlna_dart/xmlParser.dart';
+import '../services/cast_service.dart';
+
+class CastProvider with ChangeNotifier {
+  final CastService _castService = CastService();
+  List<DLNADevice> _devices = [];
+  bool _isSearching = false;
+  DLNADevice? _selectedDevice;
+
+  List<DLNADevice> get devices => _devices;
+  bool get isSearching => _isSearching;
+  DLNADevice? get selectedDevice => _selectedDevice;
+
+  CastProvider() {
+    _castService.devicesStream.listen((deviceList) {
+      _devices = deviceList;
+      notifyListeners();
+    });
+  }
+
+  void startDiscovery() {
+    _isSearching = true;
+    _castService.startDiscovery();
+    notifyListeners();
+  }
+
+  void stopDiscovery() {
+    _isSearching = false;
+    _castService.stopDiscovery();
+    notifyListeners();
+  }
+
+  void selectDevice(DLNADevice device) {
+    _selectedDevice = device;
+    notifyListeners();
+  }
+
+  Future<void> castVideo(String filePath, String title) async {
+    if (_selectedDevice == null) return;
+
+    final url = await _castService.startLocalServer(filePath);
+    if (url != null) {
+      print('Casting $url to ${_selectedDevice!.info.friendlyName}');
+      await _castService.castToDevice(_selectedDevice!, url, title);
+    }
+  }
+
+  Future<void> stopCasting() async {
+    await _castService.stopServer();
+    notifyListeners();
+  }
+}

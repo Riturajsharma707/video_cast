@@ -1,0 +1,48 @@
+name: video_cast
+description: "A premium local video player with casting capabilities."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Media & Playback
+  video_player: ^2.8.2
+  chewie: ^1.7.5
+  photo_manager: ^3.0.0
+  video_thumbnail: ^0.5.3
+  
+  # Casting & Networking
+  dlna_dart: ^0.1.0
+  shelf: ^1.4.1
+  shelf_static: ^1.1.2
+  network_info_plus: ^5.0.1
+  
+  # UI & UX
+  google_fonts: ^6.1.0
+  animations: ^2.0.11
+  provider: ^6.1.1
+  flutter_spinkit: ^5.2.0
+  lottie: ^3.0.0
+  shimmer: ^3.0.0
+  
+  # Utilities
+  permission_handler: ^11.3.0
+  path_provider: ^2.1.2
+  device_info_plus: ^10.1.0
+  intl: ^0.18.1
+
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
