@@ -1,3 +1,4 @@
+import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/material.dart';
 import 'package:dlna_dart/dlna.dart';
 import 'package:dlna_dart/xmlParser.dart';
@@ -16,11 +17,17 @@ class CastProvider with ChangeNotifier {
   CastProvider() {
     _castService.devicesStream.listen((deviceList) {
       _devices = deviceList;
-      notifyListeners();
+      Future.microtask(() => notifyListeners());
     });
   }
 
-  void startDiscovery() {
+  void startDiscovery() async {
+    // Request network-related permissions for Android 13+
+    await [
+      Permission.location,
+      Permission.nearbyWifiDevices,
+    ].request();
+
     _isSearching = true;
     _castService.startDiscovery();
     Future.microtask(() => notifyListeners());
